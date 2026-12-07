@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SproutShelf" />
+  <meta name="theme-color" content="#f5f7f2" />
+  <title>SproutShelf — Plant &amp; Propagation Tracker</title>
+
+  <!-- Inline SVG Apple Touch Icon -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232f5d46'/%3E%3Cpath d='M90 136V82' stroke='%23e8f2eb' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M90 96C64 96 48 78 48 54C72 54 90 68 90 96Z' fill='%239ed4b2'/%3E%3Cpath d='M90 82C116 82 134 64 134 40C108 40 90 56 90 82Z' fill='%23c8ebd4'/%3E%3Cpath d='M62 136H118' stroke='%239ed4b2' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Inline Web App Manifest -->
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22SproutShelf%22%2C%22short_name%22%3A%22SproutShelf%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f5f7f2%22%2C%22theme_color%22%3A%22%232f5d46%22%7D" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            botanical: {
+              bg: '#f5f7f2',
+              card: '#ffffff',
+              sage: '#e8efe6',
+              sageDark: '#d3e0cf',
+              forest: '#2b543f',
+              forestHover: '#214231',
+              moss: '#4c7c61',
+              soil: '#4a4238',
+              clay: '#b86b4b',
+              amber: '#c4832b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #f5f7f2;
+      color: #1f2d24;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    .pt-safe {
+      padding-top: calc(var(--safe-top) + 0.75rem);
+    }
+
+    .pb-safe {
+      padding-bottom: calc(var(--safe-bottom) + 1rem);
+    }
+
+    .pb-fab-safe {
+      padding-bottom: calc(var(--safe-bottom) + 5.5rem);
+    }
+
+    .fab-bottom {
+      bottom: calc(var(--safe-bottom) + 1rem);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Tap-to-Target Reticle Animation */
+    @keyframes pulseRing {
+      0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.95; }
+      50% { transform: translate(-50%, -50%) scale(1.08); opacity: 0.65; }
+      100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.95; }
+    }
+
+    .target-reticle {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border: 3px solid #ffffff;
+      border-radius: 9999px;
+      box-shadow: 0 0 0 2px #2b543f, 0 4px 12px rgba(0, 0, 0, 0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+
+    .target-reticle::before,
+    .target-reticle::after {
+      content: "";
+      position: absolute;
+      background: #ffffff;
+      box-shadow: 0 0 2px #2b543f;
+    }
+
+    .target-reticle::before {
+      top: 50%;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      transform: translateY(-50%);
+    }
+
+    .target-reticle::after {
+      left: 50%;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      transform: translateX(-50%);
+    }
+
+    .target-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #ef4444;
+      border: 1.5px solid #ffffff;
+      transform: translate(-50%, -50%);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.85s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen select-none">
+
+  <!-- =========================================================
+       STICKY HEADER
+  ========================================================= -->
+  <header class="sticky top-0 z-30 bg-botanical-bg/95 backdrop-blur-md border-b border-botanical-sageDark/70 pt-safe px-4 pb-3">
+    <div class="max-w-xl mx-auto flex items-center justify-between">
+      <button id="headerHomeBtn" type="button" class="flex items-center gap-2.5 text-left focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-botanical-forest flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20V10" />
+            <path d="M12 13c-4 0-7-2.5-7-6 3.5 0 7 2 7 6z" fill="currentColor" fill-opacity="0.25" />
+            <path d="M12 10c4 0 7-2.5 7-6-3.5 0-7 2-7 6z" fill="currentColor" fill-opacity="0.25" />
+            <path d="M7 20h10" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-botanical-forest leading-none">SproutShelf</h1>
+          <p id="headerSubtitle" class="text-[11px] text-botanical-moss font-medium mt-0.5">Local Propagation &amp; Care Log</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <span id="apiKeyStatusBadge" class="hidden text-[11px] font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+          API Key Needed
+        </span>
+        <button id="openSettingsBtn" type="button" aria-label="Settings" class="w-10 h-10 rounded-full bg-white border border-botanical-sageDark flex items-center justify-center text-botanical-forest active:scale-95 transition shadow-xs">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       VIEW 1: MAIN PLANT SHELF (HOME)
+  ========================================================= -->
+  <main id="homeView" class="max-w-xl mx-auto px-4 pt-3 pb-fab-safe">
+    <!-- Filter Pills -->
+    <div id="filterBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
+      <button type="button" data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-botanical-forest text-white shadow-xs">All</button>
+      <button type="button" data-filter="propagations" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark">Propagations</button>
+      <button type="button" data-filter="needs_attention" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark">Needs Attention</button>
+      <button type="button" data-filter="indoor" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark">Indoor</button>
+      <button type="button" data-filter="grow_light" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark">Grow Light</button>
+      <button type="button" data-filter="outdoor" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark">Outdoor</button>
+    </div>
+
+    <!-- Shelf Summary Bar -->
+    <div class="flex items-center justify-between text-xs text-botanical-moss font-medium mb-2.5 px-0.5">
+      <span id="shelfCountLabel">0 plants on shelf</span>
+      <span id="dueCheckinLabel"></span>
+    </div>
+
+    <!-- Plant Cards Container -->
+    <div id="plantGrid" class="grid grid-cols-1 gap-3"></div>
+
+    <!-- Empty State -->
+    <div id="emptyShelfState" class="hidden mt-8 bg-white rounded-2xl border border-botanical-sageDark p-6 text-center shadow-xs">
+      <div class="w-14 h-14 rounded-2xl bg-botanical-sage text-botanical-forest flex items-center justify-center mx-auto mb-3">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22v-9" />
+          <path d="M12 13c-4.5 0-8-3-8-7 4 0 8 2.5 8 7z" />
+          <path d="M12 10c4.5 0 8-3 8-7-4 0-8 2.5-8 7z" />
+        </svg>
+      </div>
+      <h2 class="text-base font-bold text-botanical-forest">Your SproutShelf is empty</h2>
+      <p class="text-xs text-gray-600 mt-1.5 leading-relaxed max-w-xs mx-auto">
+        Snap a photo of a cutting, seedling, kitchen scrap, or houseplant to identify it and log its growth timeline locally on this device.
+      </p>
+      <button id="emptySetupKeyBtn" type="button" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-botanical-sage text-botanical-forest text-xs font-semibold active:scale-95 transition">
+        Configure Gemini API Key
+      </button>
+    </div>
+
+    <!-- Floating Primary Action Button -->
+    <div class="fixed left-0 right-0 fab-bottom z-20 px-4 pointer-events-none">
+      <div class="max-w-xl mx-auto flex justify-center">
+        <button id="fabNewCheckinBtn" type="button" class="pointer-events-auto flex items-center gap-2 bg-botanical-forest hover:bg-botanical-forestHover active:scale-95 transition text-white font-semibold text-sm px-6 py-3.5 rounded-full shadow-lg shadow-botanical-forest/25">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>New Plant / Check-In</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 2: CAPTURE & TAP-TO-TARGET FLOW
+  ========================================================= -->
+  <section id="captureView" class="hidden max-w-xl mx-auto px-4 pt-3 pb-safe">
+    <div class="flex items-center justify-between mb-3">
+      <button id="cancelCaptureBtn" type="button" class="inline-flex items-center gap-1 text-sm font-semibold text-botanical-forest py-1.5 pr-3">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Cancel</span>
+      </button>
+      <h2 class="text-base font-bold text-botanical-forest">Capture &amp; Target</h2>
+      <div class="w-14"></div>
+    </div>
+
+    <!-- Photo Source Buttons -->
+    <div class="bg-white rounded-2xl border border-botanical-sageDark p-4 shadow-xs mb-3">
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl bg-botanical-forest text-white font-semibold text-xs cursor-pointer active:scale-98 transition text-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <span>Take Photo</span>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        </label>
+
+        <label class="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl bg-botanical-sage text-botanical-forest border border-botanical-sageDark font-semibold text-xs cursor-pointer active:scale-98 transition text-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+          <span>Photo Library</span>
+          <input id="libraryInput" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Interactive Tap-to-Target Stage -->
+      <div id="targetStageWrapper" class="hidden mt-3.5">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="font-semibold text-botanical-forest">Tap the exact plant or cutting to analyze:</span>
+          <span id="pinCoordsBadge" class="font-mono text-[11px] bg-botanical-sage text-botanical-forest px-2 py-0.5 rounded-md">X: 50%, Y: 50%</span>
+        </div>
+
+        <div id="targetImageContainer" class="relative w-full rounded-xl overflow-hidden bg-black/90 border border-botanical-sageDark cursor-crosshair touch-manipulation">
+          <img id="targetPreviewImg" alt="Captured plant" class="w-full h-auto max-h-[380px] object-contain mx-auto block" />
+          <div id="targetReticle" class="target-reticle" style="left: 50%; top: 50%;">
+            <span class="target-dot"></span>
+          </div>
+        </div>
+        <p class="text-[11px] text-gray-500 mt-1.5">
+          Pin coordinates tell Gemini which sprout or leaf to inspect in a crowded tray.
+        </p>
+      </div>
+    </div>
+
+    <!-- Capture Form Inputs -->
+    <div class="bg-white rounded-2xl border border-botanical-sageDark p-4 shadow-xs space-y-4">
+      <!-- Mode Toggle -->
+      <div>
+        <label class="block text-xs font-bold text-botanical-forest mb-1.5">Entry Mode</label>
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-botanical-sage rounded-xl">
+          <button id="modeNewBtn" type="button" class="py-2 rounded-lg text-xs font-semibold bg-white text-botanical-forest shadow-xs transition">New Plant</button>
+          <button id="modeExistingBtn" type="button" class="py-2 rounded-lg text-xs font-semibold text-botanical-moss transition">Update Existing</button>
+        </div>
+
+        <div id="existingPlantSelectWrap" class="hidden mt-2.5">
+          <label for="existingPlantSelect" class="block text-[11px] font-semibold text-gray-600 mb-1">Select Saved Plant</label>
+          <select id="existingPlantSelect" class="w-full rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2.5 text-sm text-botanical-forest font-medium focus:outline-none focus:border-botanical-forest"></select>
+        </div>
+      </div>
+
+      <!-- Quick Type Tag -->
+      <div>
+        <label class="block text-xs font-bold text-botanical-forest mb-1.5">Plant / Propagation Type</label>
+        <div id="typeChips" class="grid grid-cols-2 gap-2">
+          <button type="button" data-type="Cutting" class="type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-forest bg-botanical-sage text-botanical-forest">Cutting</button>
+          <button type="button" data-type="Seed / Seedling" class="type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-sageDark bg-white text-gray-700">Seed / Seedling</button>
+          <button type="button" data-type="Bulb / Rhizome / Kitchen Scrap" class="type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-sageDark bg-white text-gray-700">Bulb / Rhizome / Scrap</button>
+          <button type="button" data-type="Mature Plant / Health Check" class="type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-sageDark bg-white text-gray-700">Mature Plant / Health</button>
+        </div>
+      </div>
+
+      <!-- Location & Light Tag -->
+      <div>
+        <label class="block text-xs font-bold text-botanical-forest mb-1.5">Location &amp; Light Setup</label>
+        <div id="locationChips" class="grid grid-cols-3 gap-2">
+          <button type="button" data-loc="Indoor (Window Only)" class="loc-chip px-2.5 py-2.5 rounded-xl border text-xs font-semibold text-center transition border-botanical-forest bg-botanical-sage text-botanical-forest">Indoor (Window)</button>
+          <button type="button" data-loc="Indoor + Grow Light" class="loc-chip px-2.5 py-2.5 rounded-xl border text-xs font-semibold text-center transition border-botanical-sageDark bg-white text-gray-700">Indoor + Grow Light</button>
+          <button type="button" data-loc="Outdoor" class="loc-chip px-2.5 py-2.5 rounded-xl border text-xs font-semibold text-center transition border-botanical-sageDark bg-white text-gray-700">Outdoor</button>
+        </div>
+
+        <div id="growLightNoteWrap" class="hidden mt-2.5">
+          <label for="lightNoteInput" class="block text-[11px] font-semibold text-gray-600 mb-1">Grow Light Distance / Setup (optional)</label>
+          <input id="lightNoteInput" type="text" placeholder="e.g., Full-spectrum LED ~15 cm above canopy, 14h/day" class="w-full rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2 text-sm focus:outline-none focus:border-botanical-forest" />
+        </div>
+      </div>
+
+      <!-- Optional Known Species Override -->
+      <div>
+        <label for="knownSpeciesInput" class="block text-xs font-bold text-botanical-forest mb-1">
+          Known Species / Variety <span class="font-normal text-gray-500">(optional ground truth)</span>
+        </label>
+        <input id="knownSpeciesInput" type="text" placeholder="e.g., Jalapeño, Grocery Ginger, Jade cutting" class="w-full rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2.5 text-sm focus:outline-none focus:border-botanical-forest" />
+      </div>
+
+      <!-- Optional User Note -->
+      <div>
+        <label for="userNoteInput" class="block text-xs font-bold text-botanical-forest mb-1">
+          Check-In Note <span class="font-normal text-gray-500">(optional)</span>
+        </label>
+        <textarea id="userNoteInput" rows="2" placeholder="e.g., In water for 10 days, bottom leaves yellowing..." class="w-full rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2 text-sm focus:outline-none focus:border-botanical-forest"></textarea>
+      </div>
+
+      <!-- Analyze CTA -->
+      <button id="analyzePlantBtn" type="button" class="w-full py-3.5 rounded-xl bg-botanical-forest hover:bg-botanical-forestHover active:scale-99 transition text-white font-bold text-sm shadow-md flex items-center justify-center gap-2">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+        </svg>
+        <span>Analyze Target Plant</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 3: AI ANALYSIS RESULT & CLOSE-UP PROMPT
+  ========================================================= -->
+  <section id="resultView" class="hidden max-w-xl mx-auto px-4 pt-3 pb-safe">
+    <div class="flex items-center justify-between mb-3">
+      <button id="backToCaptureBtn" type="button" class="inline-flex items-center gap-1 text-sm font-semibold text-botanical-forest py-1.5 pr-3">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Edit Capture</span>
+      </button>
+      <h2 class="text-base font-bold text-botanical-forest">Analysis Result</h2>
+      <div class="w-16"></div>
+    </div>
+
+    <!-- Close-Up Required Banner -->
+    <div id="closeupBanner" class="hidden mb-3.5 rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 shadow-xs">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-200 text-amber-900 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            <line x1="11" y1="8" x2="11" y2="14" />
+            <line x1="8" y1="11" x2="14" y2="11" />
+          </svg>
+        </div>
+        <div class="flex-1">
+          <h3 class="text-sm font-bold text-amber-950">Close-Up Photo Recommended</h3>
+          <p id="closeupInstructionText" class="text-xs text-amber-900 mt-1 leading-relaxed"></p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer active:scale-95 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span>Retake Close-Up</span>
+              <input id="retakeCloseupInput" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Card -->
+    <div class="bg-white rounded-2xl border border-botanical-sageDark overflow-hidden shadow-xs">
+      <div class="relative bg-black/90">
+        <img id="resultPhotoImg" alt="Analyzed plant" class="w-full max-h-64 object-contain mx-auto block" />
+        <div id="resultReticle" class="target-reticle" style="left: 50%; top: 50%;">
+          <span class="target-dot"></span>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="resultSpeciesName" class="text-lg font-bold text-botanical-forest"></h3>
+              <span id="resultConfidenceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p id="resultMetaLine" class="text-xs text-gray-500 mt-0.5"></p>
+          </div>
+          <span id="resultHealthBadge" class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0"></span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Stage:</span>
+          <span id="resultStageBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-botanical-sage text-botanical-forest"></span>
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider ml-auto">Next check:</span>
+          <span id="resultNextCheckBadge" class="text-xs font-bold text-botanical-forest"></span>
+        </div>
+
+        <div class="pt-2 border-t border-botanical-sage">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-botanical-moss mb-1">Diagnosis Summary</h4>
+          <p id="resultDiagnosisText" class="text-sm text-gray-800 leading-relaxed"></p>
+        </div>
+
+        <div class="pt-2 border-t border-botanical-sage">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-botanical-moss mb-1.5">Actionable Care Steps</h4>
+          <ul id="resultCareList" class="space-y-1.5 text-sm text-gray-800"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <button id="saveResultBtn" type="button" class="w-full py-3.5 rounded-xl bg-botanical-forest hover:bg-botanical-forestHover active:scale-99 transition text-white font-bold text-sm shadow-md">
+        Save to Shelf
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 4: PLANT DETAIL & VISUAL PROGRESS TIMELINE
+  ========================================================= -->
+  <section id="detailView" class="hidden max-w-xl mx-auto px-4 pt-3 pb-safe">
+    <div class="flex items-center justify-between mb-3">
+      <button id="backToShelfBtn" type="button" class="inline-flex items-center gap-1 text-sm font-semibold text-botanical-forest py-1.5 pr-3">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Shelf</span>
+      </button>
+
+      <button id="detailNewCheckinBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-botanical-forest text-white text-xs font-bold active:scale-95 transition shadow-xs">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span>Log Check-In</span>
+      </button>
+    </div>
+
+    <!-- Header Card with One-Tap Species Edit & Location Switcher -->
+    <div class="bg-white rounded-2xl border border-botanical-sageDark p-4 shadow-xs mb-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1">
+          <!-- Display Mode Species Title -->
+          <div id="speciesDisplayRow" class="flex items-center gap-2 flex-wrap">
+            <h2 id="detailSpeciesTitle" class="text-xl font-bold text-botanical-forest cursor-pointer underline decoration-dotted decoration-botanical-moss underline-offset-4" title="Tap to edit species"></h2>
+            <button id="editSpeciesIconBtn" type="button" aria-label="Edit species" class="p-1 rounded-lg text-botanical-moss hover:bg-botanical-sage">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Inline Edit Species Form -->
+          <div id="speciesEditRow" class="hidden space-y-2 mt-1">
+            <input id="speciesEditInput" type="text" class="w-full rounded-xl border border-botanical-forest bg-botanical-bg px-3 py-2 text-base font-bold text-botanical-forest focus:outline-none" />
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="saveSpeciesOnlyBtn" type="button" class="px-3 py-1.5 rounded-lg bg-botanical-sage text-botanical-forest text-xs font-bold">Save Name</button>
+              <button id="reanalyzeSpeciesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-botanical-forest text-white text-xs font-bold">Save &amp; Re-Analyze Care</button>
+              <button id="cancelSpeciesEditBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-gray-500 font-semibold">Cancel</button>
+            </div>
+          </div>
+
+          <p id="detailSubMeta" class="text-xs text-gray-500 mt-1"></p>
+        </div>
+
+        <span id="detailHealthBadge" class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0"></span>
+      </div>
+
+      <!-- Location Switcher -->
+      <div class="mt-3.5 pt-3 border-t border-botanical-sage">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-botanical-moss">Environment Location</span>
+          <span id="detailStagePill" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-botanical-sage text-botanical-forest"></span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-botanical-sage rounded-xl">
+          <button type="button" data-detail-loc="Indoor (Window Only)" class="detail-loc-btn py-2 px-1.5 rounded-lg text-[11px] font-bold text-center transition">Indoor (Window)</button>
+          <button type="button" data-detail-loc="Indoor + Grow Light" class="detail-loc-btn py-2 px-1.5 rounded-lg text-[11px] font-bold text-center transition">Grow Light</button>
+          <button type="button" data-detail-loc="Outdoor" class="detail-loc-btn py-2 px-1.5 rounded-lg text-[11px] font-bold text-center transition">Outdoor</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Latest Care Plan & Diagnosis Card -->
+    <div class="bg-white rounded-2xl border border-botanical-sageDark p-4 shadow-xs mb-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-botanical-moss">Latest Care Plan &amp; Diagnosis</h3>
+        <span id="detailNextCheckText" class="text-[11px] font-semibold text-botanical-forest bg-botanical-sage px-2 py-0.5 rounded-md"></span>
+      </div>
+      <p id="detailDiagnosisText" class="text-sm text-gray-800 leading-relaxed"></p>
+      <ul id="detailCareList" class="space-y-1.5 text-sm text-gray-800 pt-2 border-t border-botanical-sage"></ul>
+    </div>
+
+    <!-- Chronological Photo Timeline -->
+    <div class="mb-6">
+      <div class="flex items-center justify-between mb-2.5 px-0.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-botanical-moss">Visual Progress Timeline</h3>
+        <span id="timelineCountBadge" class="text-xs text-gray-500 font-medium"></span>
+      </div>
+      <div id="timelineContainer" class="space-y-3"></div>
+    </div>
+
+    <!-- Delete Plant Zone -->
+    <div class="pt-2 pb-6 text-center">
+      <button id="deletePlantBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+        <span>Delete Plant &amp; All History</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SETTINGS MODAL
+  ========================================================= -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-botanical-sage">
+        <h2 class="text-base font-bold text-botanical-forest">SproutShelf Settings</h2>
+        <button id="closeSettingsBtn" type="button" class="w-8 h-8 rounded-full bg-botanical-sage text-botanical-forest flex items-center justify-center font-bold text-sm">✕</button>
+      </div>
+
+      <div class="space-y-4 mt-4">
+        <!-- Gemini API Key -->
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-bold text-botanical-forest mb-1">Gemini API Key (Stored Locally)</label>
+          <div class="flex gap-2">
+            <input id="apiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" class="flex-1 rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-botanical-forest" />
+            <button id="toggleApiKeyVisBtn" type="button" class="px-3 rounded-xl border border-botanical-sageDark bg-white text-xs font-semibold text-botanical-forest">Show</button>
+          </div>
+          <p class="text-[11px] text-gray-500 mt-1">Saved only in browser localStorage. Sent directly to Google Gemini API.</p>
+        </div>
+
+        <!-- Model Name -->
+        <div>
+          <label for="modelNameInput" class="block text-xs font-bold text-botanical-forest mb-1">Gemini Model ID</label>
+          <input id="modelNameInput" type="text" value="gemini-2.5-flash" class="w-full rounded-xl border border-botanical-sageDark bg-botanical-bg px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-botanical-forest" />
+        </div>
+
+        <button id="saveSettingsBtn" type="button" class="w-full py-3 rounded-xl bg-botanical-forest text-white text-sm font-bold active:scale-99 transition">
+          Save API Settings
+        </button>
+
+        <!-- Storage Usage Indicator -->
+        <div class="p-3.5 rounded-2xl bg-botanical-bg border border-botanical-sageDark">
+          <div class="flex items-center justify-between text-xs font-bold text-botanical-forest mb-1">
+            <span>On-Device IndexedDB Storage</span>
+            <span id="storageUsageText">Calculating...</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-botanical-sageDark overflow-hidden">
+            <div id="storageUsageBar" class="h-full bg-botanical-forest rounded-full transition-all" style="width: 5%;"></div>
+          </div>
+          <p id="storageCountsText" class="text-[11px] text-gray-500 mt-1.5"></p>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="space-y-2 pt-1">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-botanical-moss">Backup &amp; Restore</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="exportBackupBtn" type="button" class="py-2.5 px-3 rounded-xl bg-botanical-sage text-botanical-forest border border-botanical-sageDark text-xs font-bold active:scale-98 transition">
+              Export JSON Backup
+            </button>
+            <label class="py-2.5 px-3 rounded-xl bg-white text-botanical-forest border border-botanical-sageDark text-xs font-bold text-center cursor-pointer active:scale-98 transition">
+              Import JSON Backup
+              <input id="importBackupInput" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Clear All Data -->
+        <div class="pt-3 border-t border-botanical-sage">
+          <button id="clearAllDataBtn" type="button" class="w-full py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold active:scale-98 transition">
+            Clear All Local Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       FULL-SCREEN PHOTO LIGHTBOX MODAL
+  ========================================================= -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col justify-between p-4 pt-safe pb-safe">
+    <div class="flex justify-between items-center text-white">
+      <span id="lightboxCaption" class="text-xs font-semibold"></span>
+      <button id="closeLightboxBtn" type="button" class="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center font-bold">✕</button>
+    </div>
+    <div class="relative my-auto mx-auto max-w-full">
+      <img id="lightboxImg" alt="Full check-in photo" class="max-h-[75vh] w-auto object-contain rounded-xl" />
+      <div id="lightboxReticle" class="target-reticle" style="left: 50%; top: 50%;">
+        <span class="target-dot"></span>
+      </div>
+    </div>
+    <div class="h-4"></div>
+  </div>
+
+  <!-- =========================================================
+       LOADING OVERLAY & TOAST NOTIFICATION
+  ========================================================= -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-6">
+    <div class="bg-white rounded-2xl p-6 max-w-xs w-full text-center shadow-xl border border-botanical-sageDark">
+      <div class="w-10 h-10 border-4 border-botanical-sage border-t-botanical-forest rounded-full spinner mx-auto"></div>
+      <p id="loadingStatusText" class="text-sm font-bold text-botanical-forest mt-3.5">Processing...</p>
+      <p id="loadingSubText" class="text-xs text-gray-500 mt-1">Please wait a moment</p>
+    </div>
+  </div>
+
+  <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white text-center transition-all"></div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT (100% CLIENT-SIDE)
+  ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------
+         CONSTANTS & LOCAL STORAGE KEYS
+      ------------------------------------------------------- */
+      const LS_API_KEY = 'sproutshelf_api_key';
+      const LS_MODEL = 'sproutshelf_model';
+      const DEFAULT_MODEL = 'gemini-2.5-flash';
+      const DB_NAME = 'SproutShelfDB';
+      const DB_VERSION = 1;
+
+      /* -------------------------------------------------------
+         APPLICATION STATE
+      ------------------------------------------------------- */
+      const state = {
+        db: null,
+        plants: [],
+        currentFilter: 'all',
+        selectedPlantId: null,
+        selectedCheckins: [],
+        capture: {
+          mode: 'new', // 'new' | 'existing'
+          existingPlantId: '',
+          photoDataUrl: '',
+          pinX: 50,
+          pinY: 50,
+          plantType: 'Cutting',
+          location: 'Indoor (Window Only)',
+          lightNote: '',
+          knownSpecies: '',
+          userNote: ''
+        },
+        pendingAnalysis: null
+      };
+
+      /* -------------------------------------------------------
+         DOM HELPER
+      ------------------------------------------------------- */
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(message, type = 'info') {
+        const el = $('toastBanner');
+        el.textContent = message;
+        el.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white text-center transition-all';
+        if (type === 'error') {
+          el.classList.add('bg-red-700');
+        } else if (type === 'success') {
+          el.classList.add('bg-botanical-forest');
+        } else {
+          el.classList.add('bg-gray-800');
+        }
+        el.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      function showLoading(title, sub = 'Please wait a moment') {
+        $('loadingStatusText').textContent = title;
+        $('loadingSubText').textContent = sub;
+        $('loadingOverlay').classList.remove('hidden');
+      }
+
+      function hideLoading() {
+        $('loadingOverlay').classList.add('hidden');
+      }
+
+      function getApiKey() {
+        return (localStorage.getItem(LS_API_KEY) || '').trim();
+      }
+
+      function getModelName() {
+        return (localStorage.getItem(LS_MODEL) || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+      }
+
+      function updateApiKeyBadge() {
+        const hasKey = Boolean(getApiKey());
+        $('apiKeyStatusBadge').classList.toggle('hidden', hasKey);
+      }
+
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function daysBetween(isoDateStr) {
+        if (!isoDateStr) return 0;
+        const ms = Date.now() - new Date(isoDateStr).getTime();
+        return Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
+      }
+
+      function formatShortDate(isoDateStr) {
+        const d = new Date(isoDateStr);
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatLocationBadge(loc) {
+        if (loc === 'Indoor + Grow Light') return 'Indoor - Grow Light';
+        if (loc === 'Outdoor') return 'Outdoor';
+        return 'Indoor - Window';
+      }
+
+      function healthMeta(status) {
+        if (status === 'critical') {
+          return {
+            label: 'Critical',
+            badgeClass: 'bg-red-100 text-red-800 border border-red-200',
+            dotClass: 'bg-red-500'
+          };
+        }
+        if (status === 'needs_attention') {
+          return {
+            label: 'Needs Attention',
+            badgeClass: 'bg-amber-100 text-amber-900 border border-amber-200',
+            dotClass: 'bg-amber-500'
+          };
+        }
+        return {
+          label: 'Healthy',
+          badgeClass: 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+          dotClass: 'bg-emerald-500'
+        };
+      }
+
+      /* -------------------------------------------------------
+         INDEXEDDB STORAGE LAYER
+      ------------------------------------------------------- */
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('plants')) {
+              db.createObjectStore('plants', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('checkins')) {
+              const store = db.createObjectStore('checkins', { keyPath: 'id' });
+              store.createIndex('plant_id', 'plant_id', { unique: false });
+            }
+          };
+          req.onsuccess = (e) => {
+            state.db = e.target.result;
+            resolve(state.db);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetAll(storeName) {
+        return new Promise((resolve, reject) => {
+          const tx = state.db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbPut(storeName, item) {
+        return new Promise((resolve, reject) => {
+          const tx = state.db.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).put(item);
+          req.onsuccess = () => resolve(item);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbDelete(storeName, key) {
+        return new Promise((resolve, reject) => {
+          const tx = state.db.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).delete(key);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetCheckinsForPlant(plantId) {
+        return new Promise((resolve, reject) => {
+          const tx = state.db.transaction('checkins', 'readonly');
+          const index = tx.objectStore('checkins').index('plant_id');
+          const req = index.getAll(plantId);
+          req.onsuccess = () => {
+            const list = (req.result || []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            resolve(list);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbClearAll() {
+        return new Promise((resolve, reject) => {
+          const tx = state.db.transaction(['plants', 'checkins'], 'readwrite');
+          tx.objectStore('plants').clear();
+          tx.objectStore('checkins').clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      /* -------------------------------------------------------
+         IMAGE COMPRESSION VIA HTML5 CANVAS
+      ------------------------------------------------------- */
+      function compressImageFile(file, maxDim = 1024, quality = 0.82) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read image file.'));
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image format.'));
+            img.onload = () => {
+              let width = img.width;
+              let height = img.height;
+              if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(dataUrl);
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function dataUrlToInlinePart(dataUrl) {
+        const commaIdx = dataUrl.indexOf(',');
+        const header = dataUrl.slice(0, commaIdx);
+        const base64Data = dataUrl.slice(commaIdx + 1);
+        const mimeMatch = header.match(/data:(.*?);base64/);
+        const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        return {
+          inlineData: {
+            mimeType,
+            data: base64Data
+          }
+        };
+      }
+
+      /* -------------------------------------------------------
+         VIEW NAVIGATION
+      ------------------------------------------------------- */
+      function switchView(viewName) {
+        ['homeView', 'captureView', 'resultView', 'detailView'].forEach((id) => {
+          $(id).classList.toggle('hidden', id !== viewName);
+        });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      /* -------------------------------------------------------
+         HOME SHELF RENDERING
+      ------------------------------------------------------- */
+      async function refreshShelf() {
+        const allPlants = await dbGetAll('plants');
+        allPlants.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+        state.plants = allPlants;
+
+        const filtered = allPlants.filter((p) => {
+          if (state.currentFilter === 'all') return true;
+          if (state.currentFilter === 'propagations') {
+            return p.plant_type !== 'Mature Plant / Health Check';
+          }
+          if (state.currentFilter === 'needs_attention') {
+            return p.health_status === 'needs_attention' || p.health_status === 'critical';
+          }
+          if (state.currentFilter === 'indoor') {
+            return p.location === 'Indoor (Window Only)';
+          }
+          if (state.currentFilter === 'grow_light') {
+            return p.location === 'Indoor + Grow Light';
+          }
+          if (state.currentFilter === 'outdoor') {
+            return p.location === 'Outdoor';
+          }
+          return true;
+        });
+
+        const dueCount = allPlants.filter((p) => daysBetween(p.updated_at) >= (p.next_check_in_days || 5)).length;
+        $('shelfCountLabel').textContent = `${filtered.length} ${filtered.length === 1 ? 'plant' : 'plants'} shown`;
+        $('dueCheckinLabel').textContent = dueCount > 0 ? `${dueCount} due for check-in` : '';
+
+        const grid = $('plantGrid');
+        grid.innerHTML = '';
+
+        if (allPlants.length === 0) {
+          $('emptyShelfState').classList.remove('hidden');
+          return;
+        }
+        $('emptyShelfState').classList.add('hidden');
+
+        if (filtered.length === 0) {
+          grid.innerHTML = `
+            <div class="bg-white rounded-2xl border border-botanical-sageDark p-6 text-center text-xs text-gray-500">
+              No plants match this filter.
+            </div>`;
+          return;
+        }
+
+        filtered.forEach((plant) => {
+          const h = healthMeta(plant.health_status);
+          const daysAgo = daysBetween(plant.updated_at);
+          const dueIn = (plant.next_check_in_days || 5) - daysAgo;
+          const daysLabel = daysAgo === 0 ? 'Checked today' : `${daysAgo}d ago`;
+          const dueBadge = dueIn <= 0
+            ? `<span class="text-[10px] font-bold text-botanical-clay">• Check due</span>`
+            : `<span class="text-[10px] text-gray-400">• Next in ${dueIn}d</span>`;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'w-full text-left bg-white rounded-2xl border border-botanical-sageDark p-3 shadow-xs flex items-center gap-3.5 active:scale-99 transition';
+          card.innerHTML = `
+            <div class="w-20 h-20 rounded-xl bg-botanical-sage overflow-hidden shrink-0 border border-botanical-sageDark/60 relative">
+              ${plant.latest_photo
+                ? `<img src="${plant.latest_photo}" alt="${escapeHtml(plant.species_name)}" class="w-full h-full object-cover" />`
+                : `<div class="w-full h-full flex items-center justify-center text-botanical-moss text-xs font-bold">No Photo</div>`}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-sm font-bold text-botanical-forest truncate">${escapeHtml(plant.species_name)}</h3>
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${h.badgeClass}">
+                  <span class="w-1.5 h-1.5 rounded-full ${h.dotClass}"></span>
+                  ${h.label}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-botanical-sage text-botanical-forest">
+                  ${escapeHtml(plant.growth_stage || 'Tracking')}
+                </span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
+                  ${escapeHtml(formatLocationBadge(plant.location))}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-1.5 mt-2 text-[11px] text-gray-500">
+                <span>${daysLabel}</span>
+                ${dueBadge}
+              </div>
+            </div>
+          `;
+          card.addEventListener('click', () => openPlantDetail(plant.id));
+          grid.appendChild(card);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* -------------------------------------------------------
+         CAPTURE & TAP-TO-TARGET LOGIC
+      ------------------------------------------------------- */
+      function resetCaptureForm(preselectPlantId = '') {
+        state.capture = {
+          mode: preselectPlantId ? 'existing' : 'new',
+          existingPlantId: preselectPlantId || (state.plants[0] ? state.plants[0].id : ''),
+          photoDataUrl: '',
+          pinX: 50,
+          pinY: 50,
+          plantType: 'Cutting',
+          location: 'Indoor (Window Only)',
+          lightNote: '',
+          knownSpecies: '',
+          userNote: ''
+        };
+
+        $('cameraInput').value = '';
+        $('libraryInput').value = '';
+        $('targetStageWrapper').classList.add('hidden');
+        $('targetPreviewImg').src = '';
+        updatePinVisual(50, 50);
+
+        populateExistingPlantDropdown();
+        setCaptureMode(state.capture.mode);
+
+        if (preselectPlantId) {
+          const p = state.plants.find((item) => item.id === preselectPlantId);
+          if (p) {
+            state.capture.plantType = p.plant_type || 'Cutting';
+            state.capture.location = p.location || 'Indoor (Window Only)';
+            state.capture.lightNote = p.light_note || '';
+            state.capture.knownSpecies = p.species_name || '';
+          }
+        }
+
+        syncCaptureUiFromState();
+      }
+
+      function populateExistingPlantDropdown() {
+        const sel = $('existingPlantSelect');
+        sel.innerHTML = '';
+        if (state.plants.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No saved plants yet';
+          sel.appendChild(opt);
+          return;
+        }
+        state.plants.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.species_name} (${p.growth_stage})`;
+          sel.appendChild(opt);
+        });
+        if (state.capture.existingPlantId) {
+          sel.value = state.capture.existingPlantId;
+        }
+      }
+
+      function setCaptureMode(mode) {
+        if (mode === 'existing' && state.plants.length === 0) {
+          showToast('Save a plant first before updating an existing entry.', 'info');
+          mode = 'new';
+        }
+        state.capture.mode = mode;
+        const isNew = mode === 'new';
+        $('modeNewBtn').className = isNew
+          ? 'py-2 rounded-lg text-xs font-semibold bg-white text-botanical-forest shadow-xs transition'
+          : 'py-2 rounded-lg text-xs font-semibold text-botanical-moss transition';
+        $('modeExistingBtn').className = !isNew
+          ? 'py-2 rounded-lg text-xs font-semibold bg-white text-botanical-forest shadow-xs transition'
+          : 'py-2 rounded-lg text-xs font-semibold text-botanical-moss transition';
+
+        $('existingPlantSelectWrap').classList.toggle('hidden', isNew);
+
+        if (!isNew) {
+          const selectedId = $('existingPlantSelect').value || (state.plants[0] && state.plants[0].id);
+          state.capture.existingPlantId = selectedId;
+          const p = state.plants.find((item) => item.id === selectedId);
+          if (p) {
+            state.capture.plantType = p.plant_type || 'Cutting';
+            state.capture.location = p.location || 'Indoor (Window Only)';
+            state.capture.lightNote = p.light_note || '';
+            state.capture.knownSpecies = p.species_name || '';
+            syncCaptureUiFromState();
+          }
+        }
+      }
+
+      function syncCaptureUiFromState() {
+        document.querySelectorAll('.type-chip').forEach((btn) => {
+          const active = btn.dataset.type === state.capture.plantType;
+          btn.className = active
+            ? 'type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-forest bg-botanical-sage text-botanical-forest'
+            : 'type-chip text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition border-botanical-sageDark bg-white text-gray-700';
+        });
+
+        document.querySelectorAll('.loc-chip').forEach((btn) => {
+          const active = btn.dataset.loc === state.capture.location;
+          btn.className = active
+            ? 'loc-chip px-2.5 py-2.5 rounded-xl border text-xs font-semibold text-center transition border-botanical-forest bg-botanical-sage text-botanical-forest'
+            : 'loc-chip px-2.5 py-2.5 rounded-xl border text-xs font-semibold text-center transition border-botanical-sageDark bg-white text-gray-700';
+        });
+
+        $('growLightNoteWrap').classList.toggle('hidden', state.capture.location !== 'Indoor + Grow Light');
+        $('lightNoteInput').value = state.capture.lightNote;
+        $('knownSpeciesInput').value = state.capture.knownSpecies;
+        $('userNoteInput').value = state.capture.userNote;
+      }
+
+      function updatePinVisual(xPct, yPct) {
+        const clampedX = Math.max(0, Math.min(100, Math.round(xPct)));
+        const clampedY = Math.max(0, Math.min(100, Math.round(yPct)));
+        state.capture.pinX = clampedX;
+        state.capture.pinY = clampedY;
+        $('targetReticle').style.left = `${clampedX}%`;
+        $('targetReticle').style.top = `${clampedY}%`;
+        $('pinCoordsBadge').textContent = `X: ${clampedX}%, Y: ${clampedY}%`;
+      }
+
+      async function handleImageSelected(file, autoReturnToCapture = false) {
+        if (!file) return;
+        try {
+          showLoading('Compressing photo...', 'Scaling to max 1024 px JPEG');
+          const compressedDataUrl = await compressImageFile(file, 1024, 0.82);
+          state.capture.photoDataUrl = compressedDataUrl;
+          $('targetPreviewImg').src = compressedDataUrl;
+          $('targetStageWrapper').classList.remove('hidden');
+          updatePinVisual(50, 50);
+          if (autoReturnToCapture) {
+            switchView('captureView');
+          }
+          showToast('Photo ready. Tap the target plant on the image.', 'success');
+        } catch (err) {
+          showToast(err.message || 'Failed to process image.', 'error');
+        } finally {
+          hideLoading();
+        }
+      }
+
+      /* -------------------------------------------------------
+         GEMINI REST API STRUCTURED VISION ANALYSIS
+      ------------------------------------------------------- */
+      async function callGeminiAnalyze({
+        photoDataUrl,
+        pinX,
+        pinY,
+        plantType,
+        location,
+        lightNote,
+        knownSpecies,
+        userNote,
+        previousPlant = null,
+        previousCheckin = null
+      }) {
+        const apiKey = getApiKey();
+        if (!apiKey) {
+          throw new Error('Missing Gemini API key. Open Settings (gear icon) to add your key.');
+        }
+
+        const model = getModelName();
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const systemInstruction = [
+          'You are an expert horticulturist and plant propagation specialist.',
+          'Analyze ONLY the specific plant, cutting, seedling, bulb, or sprout located at the user\'s tapped coordinates (X%, Y%) in the current photo.',
+          'Use SI units exclusively (cm, mm, °C, mL).',
+          'Keep prose concise, practical, and direct.',
+          'If known_species is provided, treat it as confirmed ground truth and set species_name to that exact species/variety.',
+          'If the target plant is too small, blurry, distant, or lacks visible root/stem/leaf detail to diagnose reliably, set needs_closeup to true and provide a specific closeup_instruction.',
+          'Tailor care_instructions (2 to 4 bullet steps) specifically to the location setup:',
+          '- For Indoor (Window Only): address window light direction, draft/temperature in °C, and moisture.',
+          '- For Indoor + Grow Light: evaluate distance/intensity signs (bleaching/leaf curl vs. etiolation/stretching) and photoperiod.',
+          '- For Outdoor: address sun exposure, wind, heat/frost in °C, and if the plant was previously Indoor or Grow Light, include explicit gradual hardening-off steps.'
+        ].join(' ');
+
+        const promptLines = [
+          `Target Coordinates on Current Photo: X = ${pinX}%, Y = ${pinY}% (0%,0% is top-left; 100%,100% is bottom-right).`,
+          `Category Tag: ${plantType}`,
+          `Current Location Setup: ${location}${lightNote ? ` (${lightNote})` : ''}`,
+          knownSpecies ? `Confirmed Ground-Truth Species: ${knownSpecies}` : 'Confirmed Ground-Truth Species: Not provided (identify from photo).',
+          userNote ? `User Note: ${userNote}` : 'User Note: None.'
+        ];
+
+        if (previousPlant) {
+          const movedOutdoors =
+            (previousPlant.location === 'Indoor (Window Only)' || previousPlant.location === 'Indoor + Grow Light') &&
+            location === 'Outdoor';
+
+          promptLines.push(
+            '--- PREVIOUS TIMELINE CONTEXT ---',
+            `Previous Recorded Species: ${previousPlant.species_name}`,
+            `Previous Growth Stage: ${previousPlant.growth_stage}`,
+            `Previous Health Status: ${previousPlant.health_status}`,
+            `Previous Location: ${previousPlant.location}`,
+            `Previous Diagnosis: ${previousPlant.latest_diagnosis || 'N/A'}`,
+            movedOutdoors
+              ? 'IMPORTANT TRANSITION: This plant was just moved from Indoors to Outdoors. Include gradual hardening-off instructions!'
+              : ''
+          );
+          if (previousCheckin && previousCheckin.photo_data_url) {
+            promptLines.push('Compare the FIRST image (current check-in) against the SECOND image (previous check-in) to assess root, leaf, or stem progression.');
+          }
+        }
+
+        const parts = [{ text: promptLines.filter(Boolean).join('\n') }];
+        if (photoDataUrl) {
+          parts.push(dataUrlToInlinePart(photoDataUrl));
+        }
+        if (previousCheckin && previousCheckin.photo_data_url) {
+          parts.push(dataUrlToInlinePart(previousCheckin.photo_data_url));
+        }
+
+        const responseSchema = {
+          type: 'OBJECT',
+          properties: {
+            species_name: { type: 'STRING' },
+            confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+            needs_closeup: { type: 'BOOLEAN' },
+            closeup_instruction: { type: 'STRING' },
+            growth_stage: { type: 'STRING' },
+            health_status: { type: 'STRING', enum: ['healthy', 'needs_attention', 'critical'] },
+            diagnosis_summary: { type: 'STRING' },
+            care_instructions: {
+              type: 'ARRAY',
+              items: { type: 'STRING' }
+            },
+            next_check_in_days: { type: 'INTEGER' }
+          },
+          required: [
+            'species_name',
+            'confidence',
+            'needs_closeup',
+            'closeup_instruction',
+            'growth_stage',
+            'health_status',
+            'diagnosis_summary',
+            'care_instructions',
+            'next_check_in_days'
+          ]
+        };
+
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: systemInstruction }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts
+            }
+          ],
+          generationConfig: {
+            temperature: 0.25,
+            responseMimeType: 'application/json',
+            responseSchema
+          }
+        };
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          let errDetail = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson && errJson.error && errJson.error.message) {
+              errDetail = errJson.error.message;
+            }
+          } catch (_) {}
+          throw new Error(`Gemini API Error: ${errDetail}`);
+        }
+
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('Gemini returned an empty response.');
+        }
+
+        const parsed = JSON.parse(rawText);
+        if (knownSpecies) {
+          parsed.species_name = knownSpecies;
+        }
+        return parsed;
+      }
+
+      /* -------------------------------------------------------
+         HANDLE ANALYZE BUTTON & RENDER RESULT
+      ------------------------------------------------------- */
+      async function runCaptureAnalysis() {
+        if (!state.capture.photoDataUrl) {
+          showToast('Please take or select a photo first.', 'error');
+          return;
+        }
+
+        state.capture.lightNote = $('lightNoteInput').value.trim();
+        state.capture.knownSpecies = $('knownSpeciesInput').value.trim();
+        state.capture.userNote = $('userNoteInput').value.trim();
+
+        let previousPlant = null;
+        let previousCheckin = null;
+
+        if (state.capture.mode === 'existing' && state.capture.existingPlantId) {
+          previousPlant = state.plants.find((p) => p.id === state.capture.existingPlantId) || null;
+          if (previousPlant) {
+            const history = await dbGetCheckinsForPlant(previousPlant.id);
+            previousCheckin = history[0] || null;
+          }
+        }
+
+        try {
+          showLoading('Analyzing target plant...', `Inspecting coordinates (${state.capture.pinX}%, ${state.capture.pinY}%)`);
+          const aiResult = await callGeminiAnalyze({
+            photoDataUrl: state.capture.photoDataUrl,
+            pinX: state.capture.pinX,
+            pinY: state.capture.pinY,
+            plantType: state.capture.plantType,
+            location: state.capture.location,
+            lightNote: state.capture.lightNote,
+            knownSpecies: state.capture.knownSpecies,
+            userNote: state.capture.userNote,
+            previousPlant,
+            previousCheckin
+          });
+
+          state.pendingAnalysis = {
+            capture: { ...state.capture },
+            aiResult
+          };
+
+          renderAnalysisResult();
+          switchView('resultView');
+        } catch (err) {
+          showToast(err.message || 'Analysis failed.', 'error');
+        } finally {
+          hideLoading();
+        }
+      }
+
+      function renderAnalysisResult() {
+        const { capture, aiResult } = state.pendingAnalysis;
+        const h = healthMeta(aiResult.health_status);
+
+        // Close-up Banner
+        if (aiResult.needs_closeup) {
+          $('closeupBanner').classList.remove('hidden');
+          $('closeupInstructionText').textContent =
+            aiResult.closeup_instruction || 'Take a closer, sharp photo of the roots, stem node, or leaf undersides.';
+          $('saveResultBtn').textContent = 'Save Check-In Anyway';
+        } else {
+          $('closeupBanner').classList.add('hidden');
+          $('saveResultBtn').textContent = 'Save to Shelf';
+        }
+
+        $('resultPhotoImg').src = capture.photoDataUrl;
+        $('resultReticle').style.left = `${capture.pinX}%`;
+        $('resultReticle').style.top = `${capture.pinY}%`;
+
+        $('resultSpeciesName').textContent = aiResult.species_name;
+
+        const confColors = {
+          high: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+          medium: 'bg-amber-50 text-amber-800 border border-amber-200',
+          low: 'bg-gray-100 text-gray-700 border border-gray-300'
+        };
+        $('resultConfidenceBadge').className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${confColors[aiResult.confidence] || confColors.medium}`;
+        $('resultConfidenceBadge').textContent = `${(aiResult.confidence || 'medium').toUpperCase()} CONFIDENCE`;
+
+        $('resultMetaLine').textContent = `${capture.plantType} • ${formatLocationBadge(capture.location)}`;
+
+        $('resultHealthBadge').className = `text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${h.badgeClass}`;
+        $('resultHealthBadge').textContent = h.label;
+
+        $('resultStageBadge').textContent = aiResult.growth_stage;
+        $('resultNextCheckBadge').textContent = `In ${aiResult.next_check_in_days || 5} days`;
+        $('resultDiagnosisText').textContent = aiResult.diagnosis_summary;
+
+        const careList = $('resultCareList');
+        careList.innerHTML = '';
+        (aiResult.care_instructions || []).forEach((step) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2';
+          li.innerHTML = `
+            <span class="w-1.5 h-1.5 rounded-full bg-botanical-forest mt-2 shrink-0"></span>
+            <span>${escapeHtml(step)}</span>
+          `;
+          careList.appendChild(li);
+        });
+      }
+
+      async function savePendingAnalysis() {
+        if (!state.pendingAnalysis) return;
+        const { capture, aiResult } = state.pendingAnalysis;
+        const nowIso = new Date().toISOString();
+
+        let plantId = capture.mode === 'existing' && capture.existingPlantId
+          ? capture.existingPlantId
+          : generateId('plant');
+
+        const existingPlant = state.plants.find((p) => p.id === plantId);
+
+        const plantRecord = {
+          id: plantId,
+          species_name: aiResult.species_name,
+          plant_type: capture.plantType,
+          location: capture.location,
+          light_note: capture.lightNote,
+          growth_stage: aiResult.growth_stage,
+          health_status: aiResult.health_status,
+          next_check_in_days: Number(aiResult.next_check_in_days) || 5,
+          created_at: existingPlant ? existingPlant.created_at : nowIso,
+          updated_at: nowIso,
+          latest_photo: capture.photoDataUrl,
+          latest_diagnosis: aiResult.diagnosis_summary,
+          latest_care: aiResult.care_instructions || [],
+          latest_confidence: aiResult.confidence || 'medium'
+        };
+
+        const checkinRecord = {
+          id: generateId('chk'),
+          plant_id: plantId,
+          timestamp: nowIso,
+          photo_data_url: capture.photoDataUrl,
+          pin_x: capture.pinX,
+          pin_y: capture.pinY,
+          plant_type: capture.plantType,
+          location: capture.location,
+          light_note: capture.lightNote,
+          user_note: capture.userNote,
+          species_name: aiResult.species_name,
+          confidence: aiResult.confidence || 'medium',
+          needs_closeup: Boolean(aiResult.needs_closeup),
+          closeup_instruction: aiResult.closeup_instruction || '',
+          growth_stage: aiResult.growth_stage,
+          health_status: aiResult.health_status,
+          diagnosis_summary: aiResult.diagnosis_summary,
+          care_instructions: aiResult.care_instructions || [],
+          next_check_in_days: Number(aiResult.next_check_in_days) || 5
+        };
+
+        await dbPut('plants', plantRecord);
+        await dbPut('checkins', checkinRecord);
+
+        state.pendingAnalysis = null;
+        await refreshShelf();
+        showToast('Check-in saved to SproutShelf.', 'success');
+        openPlantDetail(plantId);
+      }
+
+      /* -------------------------------------------------------
+         PLANT DETAIL & VISUAL PROGRESS TIMELINE
+      ------------------------------------------------------- */
+      async function openPlantDetail(plantId) {
+        const allPlants = await dbGetAll('plants');
+        state.plants = allPlants;
+        const plant = allPlants.find((p) => p.id === plantId);
+        if (!plant) {
+          switchView('homeView');
+          return;
+        }
+
+        state.selectedPlantId = plantId;
+        state.selectedCheckins = await dbGetCheckinsForPlant(plantId);
+
+        renderPlantDetail(plant, state.selectedCheckins);
+        switchView('detailView');
+      }
+
+      function renderPlantDetail(plant, checkins) {
+        const h = healthMeta(plant.health_status);
+
+        $('speciesDisplayRow').classList.remove('hidden');
+        $('speciesEditRow').classList.add('hidden');
+        $('detailSpeciesTitle').textContent = plant.species_name;
+        $('speciesEditInput').value = plant.species_name;
+
+        const daysSince = daysBetween(plant.updated_at);
+        const daysText = daysSince === 0 ? 'Updated today' : `Last checked ${daysSince}d ago`;
+        $('detailSubMeta').textContent = `${plant.plant_type} • ${daysText}`;
+
+        $('detailHealthBadge').className = `text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${h.badgeClass}`;
+        $('detailHealthBadge').textContent = h.label;
+
+        $('detailStagePill').textContent = plant.growth_stage;
+
+        // Location Switcher buttons
+        document.querySelectorAll('.detail-loc-btn').forEach((btn) => {
+          const active = btn.dataset.detailLoc === plant.location;
+          btn.className = active
+            ? 'detail-loc-btn py-2 px-1.5 rounded-lg text-[11px] font-bold text-center transition bg-white text-botanical-forest shadow-xs'
+            : 'detail-loc-btn py-2 px-1.5 rounded-lg text-[11px] font-bold text-center transition text-botanical-moss';
+        });
+
+        $('detailNextCheckText').textContent = `Check every ${plant.next_check_in_days || 5}d`;
+        $('detailDiagnosisText').textContent = plant.latest_diagnosis || 'No diagnosis recorded yet.';
+
+        const careList = $('detailCareList');
+        careList.innerHTML = '';
+        (plant.latest_care || []).forEach((step) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2';
+          li.innerHTML = `
+            <span class="w-1.5 h-1.5 rounded-full bg-botanical-forest mt-2 shrink-0"></span>
+            <span>${escapeHtml(step)}</span>
+          `;
+          careList.appendChild(li);
+        });
+
+        // Timeline
+        $('timelineCountBadge').textContent = `${checkins.length} ${checkins.length === 1 ? 'entry' : 'entries'}`;
+        const container = $('timelineContainer');
+        container.innerHTML = '';
+
+        checkins.forEach((chk, idx) => {
+          const ch = healthMeta(chk.health_status);
+          const item = document.createElement('div');
+          item.className = 'bg-white rounded-2xl border border-botanical-sageDark p-3.5 shadow-xs';
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-botanical-forest">${formatShortDate(chk.timestamp)}</span>
+                ${idx === 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-botanical-sage text-botanical-forest">Latest</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ch.badgeClass}">${ch.label}</span>
+                <button type="button" data-del-checkin="${chk.id}" aria-label="Delete check-in" class="text-gray-400 hover:text-red-600 p-1 text-xs font-bold">✕</button>
+              </div>
+            </div>
+
+            <div class="flex gap-3">
+              <button type="button" data-zoom-checkin="${chk.id}" class="w-24 h-24 rounded-xl overflow-hidden bg-black/90 shrink-0 relative border border-botanical-sageDark">
+                <img src="${chk.photo_data_url}" alt="Check-in photo" class="w-full h-full object-cover" />
+                <span style="left:${chk.pin_x}%;top:${chk.pin_y}%" class="absolute w-3 h-3 rounded-full border-2 border-white bg-red-500 -translate-x-1/2 -translate-y-1/2 shadow"></span>
+              </button>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-botanical-sage text-botanical-forest">${escapeHtml(chk.growth_stage)}</span>
+                  <span class="text-[11px] text-gray-500">${escapeHtml(formatLocationBadge(chk.location))}</span>
+                </div>
+                ${chk.user_note ? `<p class="text-xs italic text-botanical-soil mb-1">"${escapeHtml(chk.user_note)}"</p>` : ''}
+                <p class="text-xs text-gray-700 leading-relaxed">${escapeHtml(chk.diagnosis_summary)}</p>
+              </div>
+            </div>
+          `;
+
+          // Zoom photo listener
+          item.querySelector(`[data-zoom-checkin="${chk.id}"]`).addEventListener('click', () => {
+            openLightbox(chk);
+          });
+
+          // Delete single check-in listener
+          item.querySelector(`[data-del-checkin="${chk.id}"]`).addEventListener('click', async () => {
+            if (state.selectedCheckins.length <= 1) {
+              showToast('Cannot delete the only check-in. Use Delete Plant below instead.', 'error');
+              return;
+            }
+            if (!confirm('Delete this check-in photo and entry?')) return;
+            await dbDelete('checkins', chk.id);
+            const remaining = await dbGetCheckinsForPlant(plant.id);
+            if (remaining.length > 0) {
+              const newest = remaining[0];
+              plant.latest_photo = newest.photo_data_url;
+              plant.growth_stage = newest.growth_stage;
+              plant.health_status = newest.health_status;
+              plant.latest_diagnosis = newest.diagnosis_summary;
+              plant.latest_care = newest.care_instructions;
+              plant.updated_at = newest.timestamp;
+              await dbPut('plants', plant);
+            }
+            await refreshShelf();
+            openPlantDetail(plant.id);
+            showToast('Check-in deleted.', 'info');
+          });
+
+          container.appendChild(item);
+        });
+      }
+
+      /* -------------------------------------------------------
+         SPECIES EDIT & RE-ANALYZE CARE
+      ------------------------------------------------------- */
+      async function saveEditedSpecies(reanalyze = false) {
+        const newName = $('speciesEditInput').value.trim();
+        if (!newName) {
+          showToast('Species name cannot be empty.', 'error');
+          return;
+        }
+        const plant = state.plants.find((p) => p.id === state.selectedPlantId);
+        if (!plant) return;
+
+        plant.species_name = newName;
+
+        if (reanalyze) {
+          const latestChk = state.selectedCheckins[0] || null;
+          try {
+            showLoading('Re-analyzing care plan...', `Updating care for ${newName}`);
+            const aiResult = await callGeminiAnalyze({
+              photoDataUrl: latestChk ? latestChk.photo_data_url : plant.latest_photo,
+              pinX: latestChk ? latestChk.pin_x : 50,
+              pinY: latestChk ? latestChk.pin_y : 50,
+              plantType: plant.plant_type,
+              location: plant.location,
+              lightNote: plant.light_note,
+              knownSpecies: newName,
+              userNote: latestChk ? latestChk.user_note : ''
+            });
+            plant.growth_stage = aiResult.growth_stage;
+            plant.health_status = aiResult.health_status;
+            plant.latest_diagnosis = aiResult.diagnosis_summary;
+            plant.latest_care = aiResult.care_instructions || [];
+            plant.next_check_in_days = Number(aiResult.next_check_in_days) || plant.next_check_in_days;
+            showToast('Species updated and care plan regenerated.', 'success');
+          } catch (err) {
+            showToast(err.message || 'Saved name, but AI re-analysis failed.', 'error');
+          } finally {
+            hideLoading();
+          }
+        } else {
+          showToast('Species name updated.', 'success');
+        }
+
+        await dbPut('plants', plant);
+        await refreshShelf();
+        openPlantDetail(plant.id);
+      }
+
+      /* -------------------------------------------------------
+         LOCATION SWITCHER (WITH HARDENING-OFF GUIDANCE)
+      ------------------------------------------------------- */
+      async function handleLocationSwitch(newLoc) {
+        const plant = state.plants.find((p) => p.id === state.selectedPlantId);
+        if (!plant || plant.location === newLoc) return;
+
+        const prevLoc = plant.location;
+        const movedToOutdoor =
+          (prevLoc === 'Indoor (Window Only)' || prevLoc === 'Indoor + Grow Light') &&
+          newLoc === 'Outdoor';
+
+        plant.location = newLoc;
+
+        if (movedToOutdoor) {
+          const hardeningStep =
+            'Hardening-off protocol (7–10 days): Start with 1–2 hours of dappled morning shade outdoors (above 12 °C), then increase direct sun by 1 hour every 2 days.';
+          if (!plant.latest_care.some((s) => s.toLowerCase().includes('hardening'))) {
+            plant.latest_care = [hardeningStep, ...(plant.latest_care || [])];
+          }
+          if (getApiKey()) {
+            try {
+              showLoading('Updating outdoor care...', 'Generating hardening-off guidance');
+              const latestChk = state.selectedCheckins[0] || null;
+              const aiResult = await callGeminiAnalyze({
+                photoDataUrl: latestChk ? latestChk.photo_data_url : plant.latest_photo,
+                pinX: latestChk ? latestChk.pin_x : 50,
+                pinY: latestChk ? latestChk.pin_y : 50,
+                plantType: plant.plant_type,
+                location: newLoc,
+                lightNote: '',
+                knownSpecies: plant.species_name,
+                userNote: `Just moved outdoors from ${prevLoc}. Provide hardening-off steps.`,
+                previousPlant: { ...plant, location: prevLoc }
+              });
+              plant.latest_diagnosis = aiResult.diagnosis_summary;
+              plant.latest_care = aiResult.care_instructions || plant.latest_care;
+            } catch (_) {
+              // Keep immediate local hardening-off step on network/API failure
+            } finally {
+              hideLoading();
+            }
+          }
+          showToast('Moved Outdoors — hardening-off steps added.', 'success');
+        } else {
+          showToast(`Location changed to ${formatLocationBadge(newLoc)}.`, 'success');
+        }
+
+        await dbPut('plants', plant);
+        await refreshShelf();
+        openPlantDetail(plant.id);
+      }
+
+      /* -------------------------------------------------------
+         LIGHTBOX
+      ------------------------------------------------------- */
+      function openLightbox(chk) {
+        $('lightboxImg').src = chk.photo_data_url;
+        $('lightboxCaption').textContent = `${formatShortDate(chk.timestamp)} • ${chk.growth_stage}`;
+        $('lightboxReticle').style.left = `${chk.pin_x}%`;
+        $('lightboxReticle').style.top = `${chk.pin_y}%`;
+        $('lightboxModal').classList.remove('hidden');
+      }
+
+      /* -------------------------------------------------------
+         SETTINGS, STORAGE METER & JSON BACKUP / RESTORE
+      ------------------------------------------------------- */
+      async function openSettingsModal() {
+        $('apiKeyInput').value = getApiKey();
+        $('apiKeyInput').type = 'password';
+        $('toggleApiKeyVisBtn').textContent = 'Show';
+        $('modelNameInput').value = getModelName();
+        $('settingsModal').classList.remove('hidden');
+        await updateStorageMeter();
+      }
+
+      async function updateStorageMeter() {
+        const plants = await dbGetAll('plants');
+        const checkins = await dbGetAll('checkins');
+        $('storageCountsText').textContent = `${plants.length} plants • ${checkins.length} check-in photos saved locally`;
+
+        let usedBytes = 0;
+        let quotaBytes = 50 * 1024 * 1024; // 50 MB visual baseline
+
+        if (navigator.storage && navigator.storage.estimate) {
+          try {
+            const est = await navigator.storage.estimate();
+            if (est.usage) usedBytes = est.usage;
+            if (est.quota) quotaBytes = est.quota;
+          } catch (_) {}
+        }
+
+        if (!usedBytes) {
+          const jsonStr = JSON.stringify({ plants, checkins });
+          usedBytes = new Blob([jsonStr]).size;
+        }
+
+        const usedMb = (usedBytes / (1024 * 1024)).toFixed(2);
+        const pct = Math.min(100, Math.max(3, Math.round((usedBytes / quotaBytes) * 100)));
+        $('storageUsageText').textContent = `${usedMb} MB used`;
+        $('storageUsageBar').style.width = `${pct}%`;
+      }
+
+      async function exportJsonBackup() {
+        try {
+          showLoading('Preparing backup...', 'Bundling plants and photos');
+          const plants = await dbGetAll('plants');
+          const checkins = await dbGetAll('checkins');
+          const backupObj = {
+            app: 'SproutShelf',
+            version: 1,
+            exported_at: new Date().toISOString(),
+            settings: {
+              model: getModelName()
+            },
+            plants,
+            checkins
+          };
+          const blob = new Blob([JSON.stringify(backupObj)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const dateTag = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `sproutshelf-backup-${dateTag}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('JSON backup exported.', 'success');
+        } catch (err) {
+          showToast('Failed to export backup.', 'error');
+        } finally {
+          hideLoading();
+        }
+      }
+
+      async function importJsonBackup(file) {
+        if (!file) return;
+        try {
+          showLoading('Restoring backup...', 'Reading JSON archive');
+          const text = await file.text();
+          const data = JSON.parse(text);
+          if (!data || data.app !== 'SproutShelf' || !Array.isArray(data.plants) || !Array.isArray(data.checkins)) {
+            throw new Error('Invalid SproutShelf backup file.');
+          }
+
+          for (const p of data.plants) {
+            await dbPut('plants', p);
+          }
+          for (const c of data.checkins) {
+            await dbPut('checkins', c);
+          }
+          if (data.settings && data.settings.model) {
+            localStorage.setItem(LS_MODEL, data.settings.model);
+            $('modelNameInput').value = data.settings.model;
+          }
+
+          await refreshShelf();
+          await updateStorageMeter();
+          showToast(`Restored ${data.plants.length} plants and ${data.checkins.length} check-ins.`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Import failed.', 'error');
+        } finally {
+          hideLoading();
+          $('importBackupInput').value = '';
+        }
+      }
+
+      /* -------------------------------------------------------
+         EVENT WIRING
+      ------------------------------------------------------- */
+      function bindEvents() {
+        // Header navigation
+        $('headerHomeBtn').addEventListener('click', () => switchView('homeView'));
+        $('openSettingsBtn').addEventListener('click', openSettingsModal);
+        $('emptySetupKeyBtn').addEventListener('click', openSettingsModal);
+
+        // Filter pills
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.currentFilter = btn.dataset.filter;
+            document.querySelectorAll('.filter-pill').forEach((b) => {
+              const active = b.dataset.filter === state.currentFilter;
+              b.className = active
+                ? 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-botanical-forest text-white shadow-xs'
+                : 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white text-botanical-forest border border-botanical-sageDark';
+            });
+            refreshShelf();
+          });
+        });
+
+        // Floating New Check-In button
+        $('fabNewCheckinBtn').addEventListener('click', () => {
+          resetCaptureForm();
+          switchView('captureView');
+        });
+
+        // Capture view buttons
+        $('cancelCaptureBtn').addEventListener('click', () => switchView('homeView'));
+        $('cameraInput').addEventListener('change', (e) => handleImageSelected(e.target.files[0], false));
+        $('libraryInput').addEventListener('change', (e) => handleImageSelected(e.target.files[0], false));
+
+        // Tap-to-Target Image Click/Touch
+        $('targetImageContainer').addEventListener('click', (e) => {
+          const rect = $('targetPreviewImg').getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+          const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+          updatePinVisual(xPct, yPct);
+        });
+
+        // Mode toggle & Existing plant selector
+        $('modeNewBtn').addEventListener('click', () => setCaptureMode('new'));
+        $('modeExistingBtn').addEventListener('click', () => setCaptureMode('existing'));
+        $('existingPlantSelect').addEventListener('change', (e) => {
+          state.capture.existingPlantId = e.target.value;
+          const p = state.plants.find((item) => item.id === e.target.value);
+          if (p) {
+            state.capture.plantType = p.plant_type || 'Cutting';
+            state.capture.location = p.location || 'Indoor (Window Only)';
+            state.capture.lightNote = p.light_note || '';
+            state.capture.knownSpecies = p.species_name || '';
+            syncCaptureUiFromState();
+          }
+        });
+
+        // Type chips
+        document.querySelectorAll('.type-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.capture.plantType = btn.dataset.type;
+            syncCaptureUiFromState();
+          });
+        });
+
+        // Location chips
+        document.querySelectorAll('.loc-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.capture.location = btn.dataset.loc;
+            syncCaptureUiFromState();
+          });
+        });
+
+        // Analyze button
+        $('analyzePlantBtn').addEventListener('click', runCaptureAnalysis);
+
+        // Result view buttons
+        $('backToCaptureBtn').addEventListener('click', () => switchView('captureView'));
+        $('retakeCloseupInput').addEventListener('change', (e) => handleImageSelected(e.target.files[0], true));
+        $('saveResultBtn').addEventListener('click', savePendingAnalysis);
+
+        // Detail view buttons
+        $('backToShelfBtn').addEventListener('click', () => {
+          refreshShelf();
+          switchView('homeView');
+        });
+
+        $('detailNewCheckinBtn').addEventListener('click', () => {
+          resetCaptureForm(state.selectedPlantId);
+          switchView('captureView');
+        });
+
+        // Species edit inline controls
+        const openSpeciesEditor = () => {
+          $('speciesDisplayRow').classList.add('hidden');
+          $('speciesEditRow').classList.remove('hidden');
+          $('speciesEditInput').focus();
+        };
+        $('detailSpeciesTitle').addEventListener('click', openSpeciesEditor);
+        $('editSpeciesIconBtn').addEventListener('click', openSpeciesEditor);
+        $('cancelSpeciesEditBtn').addEventListener('click', () => {
+          $('speciesEditRow').classList.add('hidden');
+          $('speciesDisplayRow').classList.remove('hidden');
+        });
+        $('saveSpeciesOnlyBtn').addEventListener('click', () => saveEditedSpecies(false));
+        $('reanalyzeSpeciesBtn').addEventListener('click', () => saveEditedSpecies(true));
+
+        // Detail Location Switcher
+        document.querySelectorAll('.detail-loc-btn').forEach((btn) => {
+          btn.addEventListener('click', () => handleLocationSwitch(btn.dataset.detailLoc));
+        });
+
+        // Delete entire plant
+        $('deletePlantBtn').addEventListener('click', async () => {
+          const plant = state.plants.find((p) => p.id === state.selectedPlantId);
+          if (!plant) return;
+          if (!confirm(`Delete "${plant.species_name}" and all ${state.selectedCheckins.length} check-in photos?`)) return;
+
+          for (const chk of state.selectedCheckins) {
+            await dbDelete('checkins', chk.id);
+          }
+          await dbDelete('plants', plant.id);
+          await refreshShelf();
+          switchView('homeView');
+          showToast('Plant deleted.', 'info');
+        });
+
+        // Settings Modal
+        $('closeSettingsBtn').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
+        $('toggleApiKeyVisBtn').addEventListener('click', () => {
+          const inp = $('apiKeyInput');
+          const isPass = inp.type === 'password';
+          inp.type = isPass ? 'text' : 'password';
+          $('toggleApiKeyVisBtn').textContent = isPass ? 'Hide' : 'Show';
+        });
+
+        $('saveSettingsBtn').addEventListener('click', () => {
+          const key = $('apiKeyInput').value.trim();
+          const model = $('modelNameInput').value.trim() || DEFAULT_MODEL;
+          localStorage.setItem(LS_API_KEY, key);
+          localStorage.setItem(LS_MODEL, model);
+          updateApiKeyBadge();
+          $('settingsModal').classList.add('hidden');
+          showToast('Settings saved locally.', 'success');
+        });
+
+        $('exportBackupBtn').addEventListener('click', exportJsonBackup);
+        $('importBackupInput').addEventListener('change', (e) => importJsonBackup(e.target.files[0]));
+
+        $('clearAllDataBtn').addEventListener('click', async () => {
+          if (!confirm('Erase ALL plants, photos, and check-in history from this device?')) return;
+          await dbClearAll();
+          await refreshShelf();
+          await updateStorageMeter();
+          switchView('homeView');
+          $('settingsModal').classList.add('hidden');
+          showToast('All local plant data cleared.', 'info');
+        });
+
+        // Lightbox close
+        $('closeLightboxBtn').addEventListener('click', () => $('lightboxModal').classList.add('hidden'));
+        $('lightboxModal').addEventListener('click', (e) => {
+          if (e.target === $('lightboxModal')) {
+            $('lightboxModal').classList.add('hidden');
+          }
+        });
+      }
+
+      /* -------------------------------------------------------
+         BOOTSTRAP
+      ------------------------------------------------------- */
+      async function init() {
+        try {
+          await openDatabase();
+          updateApiKeyBadge();
+          bindEvents();
+          await refreshShelf();
+        } catch (err) {
+          showToast('IndexedDB initialization failed in this browser mode.', 'error');
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
